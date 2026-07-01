@@ -1,0 +1,76 @@
+<!--
+  test_client.html
+  ------------------
+  A super simple browser page to TEST the websocket chat manually,
+  without building a full frontend. Just open this file in a browser
+  after your server is running.
+
+  Steps:
+    1. Register + login using curl/Postman/docs (/docs page) to get a token.
+    2. Create a room (also via /docs).
+    3. Paste the token and room id below and click Connect.
+-->
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Realtime Chat - Test Client</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; }
+        #messages { border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 10px; margin-top: 10px; }
+        input { width: 100%; padding: 6px; margin: 4px 0; box-sizing: border-box; }
+        #online { color: green; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h2>Realtime Chat - Test Client</h2>
+
+    <input id="token" placeholder="Paste JWT access_token here">
+    <input id="roomId" placeholder="Room ID (e.g. 1)">
+    <button onclick="connect()">Connect</button>
+
+    <p id="online">Online: -</p>
+    <div id="messages"></div>
+
+    <input id="messageInput" placeholder="Type a message and press Enter">
+
+    <script>
+        let socket = null;
+
+        function connect() {
+            const token = document.getElementById('token').value;
+            const roomId = document.getElementById('roomId').value;
+
+            // Note: change host/port if your server runs elsewhere
+            socket = new WebSocket(`ws://localhost:8000/ws/${roomId}?token=${token}`);
+
+            socket.onopen = () => addLog('[connected]');
+            socket.onclose = () => addLog('[disconnected]');
+            socket.onerror = (e) => addLog('[error] ' + JSON.stringify(e));
+
+            socket.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+
+                if (data.type === 'presence') {
+                    document.getElementById('online').innerText = 'Online: ' + data.online_users.join(', ');
+                } else if (data.type === 'message') {
+                    addLog(`${data.username}: ${data.content}`);
+                }
+            };
+        }
+
+        function addLog(text) {
+            const div = document.getElementById('messages');
+            div.innerHTML += `<div>${text}</div>`;
+            div.scrollTop = div.scrollHeight;
+        }
+
+        document.getElementById('messageInput').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter' && socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(this.value);
+                this.value = '';
+            }
+        });
+    </script>
+</body>
+</html>
